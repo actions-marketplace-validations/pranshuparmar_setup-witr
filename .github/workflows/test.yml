@@ -22,7 +22,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - run: shellcheck -x scripts/*.sh tests/*.sh
 
   # The scripts against stand-ins for witr, curl and gh, for what no runner
@@ -35,7 +35,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - run: |
           sh=bash
           [ "$RUNNER_OS" = macOS ] && sh=/bin/bash
@@ -57,7 +57,7 @@ jobs:
       - name: Record the job's start
         run: echo "JOB_START=$(date '+%Y-%m-%d %H:%M:%S')" >>"$GITHUB_ENV"
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - id: setup
         uses: ./
@@ -348,7 +348,7 @@ jobs:
         ports:
           - 8080:80
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - id: setup
         uses: ./
@@ -389,7 +389,7 @@ jobs:
     runs-on: ubuntu-latest
     container: node:24-bookworm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: ./
 
@@ -439,7 +439,7 @@ jobs:
     name: FreeBSD VM recipe
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: vmactions/freebsd-vm@v1
         with:
@@ -493,7 +493,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         witr: [release, staging]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       # Installs the latest release and records when the job's own work starts.
       - uses: ./
@@ -501,7 +501,7 @@ jobs:
           attestation: required
 
       - if: matrix.witr == 'staging'
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: pranshuparmar/witr
           ref: staging
