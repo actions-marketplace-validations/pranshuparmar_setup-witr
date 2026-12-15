@@ -459,6 +459,50 @@ run 'installing 0.3.9, from before witr signed its releases' 0 install.sh WITR_V
 output_is version 0.3.9
 log_has 'has no build attestations; checked against SHA256SUMS only'
 
+# --- Installing on Windows: unpacking the zip ---
+
+# Stand-ins for cygpath (paths unchanged, the system folder from STUB_SYSDIR),
+# Windows' own tar and unzip. Both unpack the stub witr.exe, whatever the zip
+# holds, and log how they were called.
+mkdir -p "$work/winbin" "$work/sys" "$work/nosys"
+cat >"$work/winbin/cygpath" <<'EOF'
+#!/usr/bin/env bash
+case $1 in
+  -S) echo "$STUB_SYSDIR" ;;
+  -u | -w) echo "$2" ;;
+  *) exit 1 ;;
+esac
+EOF
+cat >"$work/sys/tar.exe" <<'EOF'
+#!/usr/bin/env bash
+echo "tar $*" >>"$STUB_WEB/unpack-calls"
+[ "$1" = -xf ] && [ "$3" = -C ] && [ -d "$4" ] || exit 1
+cp "$STUB_WEB/witr.exe" "$4/$5"
+EOF
+cat >"$work/winbin/unzip" <<'EOF'
+#!/usr/bin/env bash
+echo "unzip $*" >>"$STUB_WEB/unpack-calls"
+mkdir -p "$6" && cp "$STUB_WEB/witr.exe" "$6/$4"
+EOF
+chmod +x "$work/winbin/cygpath" "$work/sys/tar.exe" "$work/winbin/unzip"
+echo 'not really a zip' >"$work/web/files/witr-windows-amd64.zip"
+printf '#!/bin/sh\necho "witr v0.3.9 (commit stub, built today)"\n' >"$work/web/witr.exe"
+sum=$(sha256sum "$work/web/files/witr-windows-amd64.zip" 2>/dev/null || shasum -a 256 "$work/web/files/witr-windows-amd64.zip")
+echo "${sum%% *}  witr-windows-amd64.zip" >"$work/web/files/SHA256SUMS"
+windows=(RUNNER_OS=Windows "PATH=$work/winbin:$work/bin:$PATH" WITR_VERSION=0.3.9)
+
+: >"$work/web/unpack-calls"
+run "installing on Windows, with Windows' own tar" 0 install.sh "${windows[@]}" STUB_SYSDIR="$work/sys"
+output_is version 0.3.9
+calls_have "^tar -xf .*/witr-windows-amd64\.zip -C .*/unpacked witr\.exe$" "$work/web/unpack-calls"
+calls_lack '^unzip' "$work/web/unpack-calls"
+[ -f "$work/cache/witr/0.3.9/x64/witr.exe" ] || bad "witr.exe isn't in the tool cache"
+
+: >"$work/web/unpack-calls"
+run "installing on Windows without Windows' own tar" 0 install.sh "${windows[@]}" STUB_SYSDIR="$work/nosys"
+output_is version 0.3.9
+calls_have '^unzip -q -o .*/witr-windows-amd64\.zip witr\.exe -d .*/unpacked$' "$work/web/unpack-calls"
+
 echo
 if [ "$failures" -gt 0 ]; then
   echo "$failures checks failed"

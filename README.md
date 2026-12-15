@@ -137,7 +137,7 @@ Make it the job's first step if you'll use the [report](#the-report-action): the
 | macOS | ✓ | ✓ |
 | Windows | ✓ | ✓ |
 
-On self-hosted runners and in container jobs the machine needs `bash` and `curl`, plus `sha256sum` or `shasum` (and `unzip` on Windows, which Git for Windows includes). Checking attestations also needs the GitHub CLI, which GitHub's hosted runners have. Nothing is cached between jobs: each run downloads the binary again.
+On self-hosted runners and in container jobs the machine needs `bash` and `curl`, plus `sha256sum` or `shasum`, and on Windows either Windows' own `tar.exe` (Windows 10, Windows Server 2019 and later have it) or `unzip`. Checking attestations also needs the GitHub CLI, which GitHub's hosted runners have. Nothing is cached between jobs: each run downloads the binary again.
 
 GitHub has no FreeBSD runners. To use witr in a FreeBSD VM, see [Use witr on FreeBSD](#use-witr-on-freebsd).
 
