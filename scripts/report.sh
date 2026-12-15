@@ -110,6 +110,20 @@ windows_services() {
       m = substr(s, RSTART, RLENGTH); sub(/.*svchost\.exe \(pid /, "", m); sub(/\).*/, "", m); print m
     } }' | sort -u
 }
+# The PIDs of processes started directly by an svchost.exe that the service
+# manager started, whenever that svchost.exe started.
+service_children() {
+  awk '{ s = tolower($0)
+    if (match(s, /services\.exe \(pid [0-9]+\) → svchost\.exe \(pid [0-9]+\) → [^ ]+ \(pid [0-9]+\)[[:space:]]*$/)) {
+      m = substr(s, RSTART, RLENGTH); sub(/.*\(pid /, "", m); sub(/\).*/, "", m); print m
+    } }' | sort -u
+}
+# windows_program <pid>: the program a Windows process runs, such as
+# C:\Windows\System32\rundll32.exe, from Git Bash's list of Windows
+# processes; nothing once it has exited.
+windows_program() {
+  ps -W 2>/dev/null | tr -d '\r' | awk -v p="$1" '$4 == p { if (match($0, /[A-Za-z]:\\/)) print substr($0, RSTART); exit }'
+}
 # The PIDs of processes whose chain is just launchd (pid 1) and themselves.
 launchd_children() {
   awk '{ s = $0; n = 0
@@ -327,11 +341,26 @@ if [ "$list_left" = 1 ]; then
       # On Windows the service manager starts services as the runner's user
       # while a job runs, such as its per-user services, each in an
       # svchost.exe. No job starts svchost.exe itself; what runs under one
-      # that's left out is Windows' too.
+      # that's left out is Windows' too. Service hosts that were already
+      # running start programs for the user as well, such as rundll32.exe:
+      # those from the Windows folder are left out, but a job's own program,
+      # such as a scheduled task's, isn't. One that has exited since witr
+      # listed it isn't left running either.
       services=0
       for p in $(printf '%s\n' "$all" | windows_services); do
         skip="$skip$p " services=$((services + 1))
       done
+      if [ "${RUNNER_OS:-}" = Windows ]; then
+        windir=$(lower "$(cygpath -w "$(cygpath -W)" 2>/dev/null)")
+        for p in $(printf '%s\n' "$all" | service_children); do
+          prog=$(lower "$(windows_program "$p")")
+          if [ -z "$prog" ]; then
+            skip="$skip$p "
+          elif [ -n "$windir" ] && [ "${prog#"$windir"\\}" != "$prog" ]; then
+            skip="$skip$p " services=$((services + 1))
+          fi
+        done
+      fi
       theirs() {
         awk -v skip="$skip" -v runner="$runner" '{
           s = $0; keep = 1; last = ""
@@ -384,7 +413,7 @@ if [ "$list_left" = 1 ]; then
         md "$note" ""
       fi
       if [ "$services" -gt 0 ]; then
-        note="Left out: $(processes "$services") Windows started for itself (services that Windows' service manager, services.exe, runs in svchost.exe for the user)."
+        note="Left out: $(processes "$services") Windows started for itself (services that Windows' service manager, services.exe, runs in svchost.exe for the user, and programs from the Windows folder that those start, such as rundll32.exe)."
         echo "== $note"
         md "$note" ""
       fi

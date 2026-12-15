@@ -133,9 +133,20 @@ fi
 bash "$here/attest.sh" "${attest[@]}" "$work/$asset" "$repo" "witr $tag's $asset" || exit 1
 
 if [ "$os" = windows ]; then
-  command -v unzip >/dev/null 2>&1 || fail "unzip is needed to unpack $asset"
-  unzip -q -o "$work/$asset" "$exe" -d "$work/unpacked" ||
-    fail "couldn't unpack $exe from $asset"
+  # Windows' own tar reads zip files. unzip is only the fallback: GitHub's
+  # Windows images stopped having it in December 2026, with Git for Windows
+  # 2.56.1.windows.2.
+  systar=$(cygpath -S)/tar.exe
+  mkdir -p "$work/unpacked"
+  if [ -x "$systar" ]; then
+    "$systar" -xf "$(cygpath -w "$work/$asset")" -C "$(cygpath -w "$work/unpacked")" "$exe" ||
+      fail "couldn't unpack $exe from $asset"
+  elif command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "$work/$asset" "$exe" -d "$work/unpacked" ||
+      fail "couldn't unpack $exe from $asset"
+  else
+    fail "unpacking $asset needs Windows' own tar.exe, which Windows 10 and Windows Server 2019 and later include, or unzip"
+  fi
   bin=$work/unpacked/$exe
 else
   bin=$work/$asset

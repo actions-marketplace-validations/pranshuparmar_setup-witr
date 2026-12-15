@@ -137,7 +137,7 @@ Make it the job's first step if you'll use the [report](#the-report-action): the
 | macOS | ✓ | ✓ |
 | Windows | ✓ | ✓ |
 
-On self-hosted runners and in container jobs the machine needs `bash` and `curl`, plus `sha256sum` or `shasum` (and `unzip` on Windows, which Git for Windows includes). Checking attestations also needs the GitHub CLI, which GitHub's hosted runners have. Nothing is cached between jobs: each run downloads the binary again.
+On self-hosted runners and in container jobs the machine needs `bash` and `curl`, plus `sha256sum` or `shasum`, and on Windows either Windows' own `tar.exe` (Windows 10, Windows Server 2019 and later have it) or `unzip`. Checking attestations also needs the GitHub CLI, which GitHub's hosted runners have. Nothing is cached between jobs: each run downloads the binary again.
 
 GitHub has no FreeBSD runners. To use witr in a FreeBSD VM, see [Use witr on FreeBSD](#use-witr-on-freebsd).
 
@@ -161,7 +161,7 @@ steps:
 The report jobs in this repository's [self-test runs](https://github.com/pranshuparmar/setup-witr/actions/workflows/test.yml) show real summaries. The summary has:
 
 - **Ports:** witr's explanation of each port in `ports`: what holds it and what started that, or that it's free.
-- **Left running:** every process the runner's user started since setup-witr ran that is still running, and which of them are listening on a port (witr 0.4.0 or later). The report leaves out its own step's processes. On macOS it also leaves out the background services macOS starts for itself while the job runs, such as Spotlight's indexers: programs under `/System` or `/usr/libexec` that launchd started. On Linux it leaves out the user's D-Bus session bus, which the user's systemd starts when a program first uses it. On Windows it leaves out the services Windows starts for the user while the job runs: each `svchost.exe` that `services.exe` started, and what runs under it. Use it on self-hosted runners, where whatever a job leaves running gets in the way of the next job.
+- **Left running:** every process the runner's user started since setup-witr ran that is still running, and which of them are listening on a port (witr 0.4.0 or later). The report leaves out its own step's processes. On macOS it also leaves out the background services macOS starts for itself while the job runs, such as Spotlight's indexers: programs under `/System` or `/usr/libexec` that launchd started. On Linux it leaves out the user's D-Bus session bus, which the user's systemd starts when a program first uses it. On Windows it leaves out what Windows starts for the user while the job runs: each `svchost.exe` that `services.exe` started, with what runs under it, and programs from the Windows folder, such as `rundll32.exe`, that any such `svchost.exe` starts. A job's own program started that way, such as a scheduled task's, still counts. Use it on self-hosted runners, where whatever a job leaves running gets in the way of the next job.
 
 It only reads: it never stops anything and never runs witr with sudo.
 
