@@ -461,14 +461,15 @@ log_has 'has no build attestations; checked against SHA256SUMS only'
 
 # --- Installing on Windows: unpacking the zip ---
 
-# Stand-ins for cygpath (paths unchanged, the system folder from STUB_SYSDIR),
-# Windows' own tar and unzip. Both unpack the stub witr.exe, whatever the zip
-# holds, and log how they were called.
+# Stand-ins for cygpath (paths unchanged, the system and Windows folders from
+# STUB_SYSDIR and STUB_WINDIR), Windows' own tar and unzip. Both unpack the
+# stub witr.exe, whatever the zip holds, and log how they were called.
 mkdir -p "$work/winbin" "$work/sys" "$work/nosys"
 cat >"$work/winbin/cygpath" <<'EOF'
 #!/usr/bin/env bash
 case $1 in
   -S) echo "$STUB_SYSDIR" ;;
+  -W) echo "$STUB_WINDIR" ;;
   -u | -w) echo "$2" ;;
   *) exit 1 ;;
 esac
@@ -502,6 +503,42 @@ calls_lack '^unzip' "$work/web/unpack-calls"
 run "installing on Windows without Windows' own tar" 0 install.sh "${windows[@]}" STUB_SYSDIR="$work/nosys"
 output_is version 0.3.9
 calls_have '^unzip -q -o .*/witr-windows-amd64\.zip witr\.exe -d .*/unpacked$' "$work/web/unpack-calls"
+
+# --- The report on Windows: what service hosts start ---
+
+# Git Bash's ps -W, listing Windows processes with their programs; a start
+# time can be one word or two.
+cat >"$work/winbin/ps" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = -W ] || exit 1
+cat "$STUB_WITR/ps-W"
+EOF
+chmod +x "$work/winbin/ps"
+cat >"$work/witr/ps-W" <<'EOF'
+      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
+  4201234       0       0       7444  ?         197108   Dec 14 C:\WINDOWS\system32\rundll32.exe
+  4201240       0       0       9400  ?         197108 04:24:16 C:\hostedtoolcache\job tools\mytask.exe
+EOF
+# An svchost.exe that was already running starts rundll32.exe, from the
+# Windows folder, with a helper under it, and the job's scheduled task, from
+# elsewhere; taskhostw.exe has exited since witr listed it.
+cat >"$work/witr/all.out" <<'EOF'
+? (parent pid 2384 exited) → bash.exe (pid 10060) → python.exe (pid 6936)
+? (parent pid 2384 exited) → bash.exe (pid 10060)
+wininit.exe (pid 856) → services.exe (pid 948) → svchost.exe (pid 3776) → rundll32.exe (pid 7444)
+wininit.exe (pid 856) → services.exe (pid 948) → svchost.exe (pid 3776) → rundll32.exe (pid 7444) → conhost.exe (pid 7450)
+wininit.exe (pid 856) → services.exe (pid 948) → svchost.exe (pid 1500) → mytask.exe (pid 9400)
+wininit.exe (pid 856) → services.exe (pid 948) → svchost.exe (pid 1500) → taskhostw.exe (pid 9500)
+EOF
+: >"$work/witr/all.err"
+echo 0 >"$work/witr/all.code"
+run "Windows programs that service hosts start" 1 report.sh RUNNER_OS=Windows "PATH=$work/winbin:$work/bin:$PATH" \
+  STUB_WINDIR='C:\Windows' WITR_FAIL_ON=left-running
+output_is left-running 3
+log_has 'Left out: 1 process Windows started for itself'
+log_has 'mytask\.exe \(pid 9400\)'
+log_has 'programs from the Windows folder that those start'
+log_lacks 'rundll32\.exe \(pid|conhost|taskhostw'
 
 echo
 if [ "$failures" -gt 0 ]; then
